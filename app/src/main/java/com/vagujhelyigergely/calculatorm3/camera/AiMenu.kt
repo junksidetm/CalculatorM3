@@ -2,6 +2,8 @@
 
 package com.vagujhelyigergely.calculatorm3.camera
 
+import android.os.Build
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -258,9 +260,16 @@ private fun AiMenuTile(
     LaunchedEffect(isPressed) {
         if (isPressed) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
-    val bouncy = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-    val scale by animateFloatAsState(if (isPressed) 0.94f else 1f, bouncy, label = "tileScale")
-    val turn by animateFloatAsState(if (isPressed) 30f else 0f, bouncy, label = "tileTurn")
+    val scale: Float
+    val turn: Float
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        scale = if (isPressed) 0.94f else 1f
+        turn = if (isPressed) 30f else 0f
+    } else {
+        val bouncy = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+        scale = animateFloatAsState(if (isPressed) 0.94f else 1f, bouncy, label = "tileScale").value
+        turn = animateFloatAsState(if (isPressed) 30f else 0f, bouncy, label = "tileTurn").value
+    }
 
     Column(
         modifier = Modifier

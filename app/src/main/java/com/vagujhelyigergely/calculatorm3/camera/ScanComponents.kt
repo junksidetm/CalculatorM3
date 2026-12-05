@@ -6,6 +6,8 @@
 
 package com.vagujhelyigergely.calculatorm3.camera
 
+import android.os.Build
+
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -365,6 +367,9 @@ internal fun AiDownloadBar(progress: Float?, modifier: Modifier = Modifier) {
 /** A sweeping highlight gradient that animates across the element, clipped to [shape]. */
 @Composable
 internal fun Modifier.shimmer(shape: Shape = RoundedCornerShape(16.dp)): Modifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        return this.background(MaterialTheme.colorScheme.surfaceVariant, shape)
+    }
     val transition = rememberInfiniteTransition(label = "shimmer")
     val x by transition.animateFloat(
         initialValue = 0f,
@@ -416,6 +421,7 @@ internal fun ShimmerLines(modifier: Modifier = Modifier, lines: Int = 3) {
 /** A gentle 1.0→1.12 breathing scale, for icons of in-progress states. */
 @Composable
 internal fun rememberPulseScale(): Float {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 1f
     val transition = rememberInfiniteTransition(label = "pulse")
     val scale by transition.animateFloat(
         initialValue = 1f,

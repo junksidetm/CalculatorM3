@@ -46,6 +46,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import android.content.res.Configuration
+import android.os.Build
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
@@ -436,8 +437,9 @@ private fun PortraitLayout(
 
         // Display area
         val configuration = LocalConfiguration.current
+        val isTabletPortrait = configuration.screenWidthDp >= 600
         val aspectRatio = configuration.screenHeightDp.toFloat() / configuration.screenWidthDp.toFloat()
-        val showInlineHistory = aspectRatio < 1.6f && viewModel.historyList.isNotEmpty()
+        val showInlineHistory = (aspectRatio < 1.6f || isTabletPortrait) && viewModel.historyList.isNotEmpty()
 
         DisplaySection(
             expression = viewModel.expression,
@@ -463,7 +465,12 @@ private fun PortraitLayout(
         )
 
         // Scientific row
-        ScientificRow(viewModel = viewModel)
+        val controlsModifier = if (isTabletPortrait) {
+            Modifier.widthIn(max = 560.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        ScientificRow(viewModel = viewModel, modifier = controlsModifier)
 
         // Button grid
         ButtonGrid(
@@ -471,8 +478,7 @@ private fun PortraitLayout(
             viewModel = viewModel,
             usePortraitAspect = true,
             onAllClearPressed = onAllClearPressed,
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = controlsModifier
                 .padding(horizontal = 8.dp)
                 .padding(bottom = 12.dp)
         )
@@ -571,7 +577,8 @@ private fun LandscapeLayout(
 @Composable
 private fun ScientificRow(
     viewModel: CalculatorViewModel,
-    compact: Boolean = false
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     // Both rows use the same six columns, so the second row's keys line up under the first's.
     val first = listOf(
@@ -590,7 +597,12 @@ private fun ScientificRow(
         "tan" to stringResource(R.string.btn_tan),
     )
     val padding = Modifier.padding(horizontal = if (compact) 4.dp else 16.dp, vertical = if (compact) 0.dp else 4.dp)
-    Column(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+    val columnModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        modifier.fillMaxWidth().animateContentSize()
+    } else {
+        modifier.fillMaxWidth()
+    }
+    Column(modifier = columnModifier) {
         Row(
             modifier = Modifier.fillMaxWidth().then(padding),
             verticalAlignment = Alignment.CenterVertically
@@ -809,23 +821,27 @@ fun DisplaySection(
 
             val textLayoutResult = remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
             val blinkVisible = if (cursorVisible) {
-                val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
-                val alpha by infiniteTransition.animateFloat(
-                    initialValue = 1f,
-                    targetValue = 0f,
-                    animationSpec = infiniteRepeatable(
-                        animation = keyframes {
-                            durationMillis = 1000
-                            1f at 0
-                            1f at 500
-                            0f at 501
-                            0f at 1000
-                        },
-                        repeatMode = RepeatMode.Restart
-                    ),
-                    label = "cursorAlpha"
-                )
-                alpha > 0.5f
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                    true
+                } else {
+                    val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
+                    val alpha by infiniteTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 0f,
+                        animationSpec = infiniteRepeatable(
+                            animation = keyframes {
+                                durationMillis = 1000
+                                1f at 0
+                                1f at 500
+                                0f at 501
+                                0f at 1000
+                            },
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "cursorAlpha"
+                    )
+                    alpha > 0.5f
+                }
             } else false
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -981,9 +997,12 @@ fun DisplaySection(
         val showPreview = result.isNotEmpty() && expression != result
         AnimatedVisibility(
             visible = showPreview,
-            enter = fadeIn(animationSpec = tween(200)) +
-                    slideInVertically(animationSpec = tween(200)) { it / 3 },
-            exit = fadeOut(animationSpec = tween(150))
+            enter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                fadeIn(animationSpec = tween(200)) + slideInVertically(animationSpec = tween(200)) { it / 3 }
+            } else {
+                fadeIn(animationSpec = tween(60))
+            },
+            exit = fadeOut(animationSpec = tween(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 150 else 40))
         ) {
             Text(
                 text = if (result.startsWith("Error")) {
@@ -1020,6 +1039,11 @@ internal object CalculatorTestTags {
     const val HISTORY_LABEL = "calc_history_label"
 }
 
+private val CompactRestShape = RoundedCornerShape(16.dp)
+private val CompactPressedShape = RoundedCornerShape(8.dp)
+private val NormalRestShape = RoundedCornerShape(CornerSize(percent = 50))
+private val NormalPressedShape = RoundedCornerShape(CornerSize(percent = 30))
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CalcButtonView(
@@ -1040,14 +1064,18 @@ fun CalcButtonView(
         }
     }
 
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "buttonScale"
-    )
+    val scale = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        if (isPressed) 0.94f else 1f
+    } else {
+        animateFloatAsState(
+            targetValue = if (isPressed) 0.92f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "buttonScale"
+        ).value
+    }
 
     val containerColor = when (button.type) {
         ButtonType.NUMBER -> colorScheme.surfaceContainerHigh
@@ -1088,15 +1116,23 @@ fun CalcButtonView(
     // Animated as a 0..1 "how round" fraction rather than a dp size: a round key's rest radius is
     // 50% of the key (exactly round at any key size), so the spring spends its whole time on the
     // visible part of the morph instead of on radii larger than the key that get clamped away.
-    val roundness by animateFloatAsState(
-        targetValue = if (isPressed) 0f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "buttonCorner"
-    )
-    val shape = if (compact) {
-        RoundedCornerShape((8f + 8f * roundness).dp) // 16dp at rest, 8dp pressed
+    val shape = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        if (compact) {
+            if (isPressed) CompactPressedShape else CompactRestShape
+        } else {
+            if (isPressed) NormalPressedShape else NormalRestShape
+        }
     } else {
-        RoundedCornerShape(CornerSize(percent = (30f + 20f * roundness).roundToInt())) // round at rest, 30% pressed
+        val roundness by animateFloatAsState(
+            targetValue = if (isPressed) 0f else 1f,
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "buttonCorner"
+        )
+        if (compact) {
+            RoundedCornerShape((8f + 8f * roundness).dp) // 16dp at rest, 8dp pressed
+        } else {
+            RoundedCornerShape(CornerSize(percent = (30f + 20f * roundness).roundToInt())) // round at rest, 30% pressed
+        }
     }
 
     Surface(

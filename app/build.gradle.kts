@@ -47,8 +47,8 @@ android {
         applicationId = "com.vagujhelyigergely.calculatorm3"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "1.8.2"
+        versionCode = 21
+        versionName = "1.8.3-expressive"
         buildConfigField("String", "LITERT_LM_VERSION", "\"$litertLmVersion\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -84,6 +84,7 @@ android {
         }
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             // Sign only when keystore.properties exists (local release builds, and the release
             // workflow, which writes it from secrets). Without it — e.g. F-Droid's reproducible
             // build from source — Gradle produces an unsigned app-release-unsigned.apk instead of

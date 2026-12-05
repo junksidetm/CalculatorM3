@@ -1,0 +1,50 @@
+name: Build Signed Release APK
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-release:
+    name: Unit Tests & Signed Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK and Gradle
+        uses: ./.github/actions/setup-gradle-build
+
+      - name: Configure release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
+          printf '%s\n' "storeFile=../release-keystore.jks" > keystore.properties
+          printf 'storePassword=%s\n' "$STORE_PASSWORD" >> keystore.properties
+          printf 'keyAlias=%s\n' "$KEY_ALIAS" >> keystore.properties
+          printf 'keyPassword=%s\n' "$KEY_PASSWORD" >> keystore.properties
+
+      - name: Run unit tests and build signed release APK
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
+
+      - name: Upload release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: calculatorm3-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 14

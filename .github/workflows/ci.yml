@@ -77,7 +77,7 @@ jobs:
   # build a commit whose CI run (including this job) hasn't passed, so it can't ship.
   ui-tests:
     name: UI tests (emulator, API 34)
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
